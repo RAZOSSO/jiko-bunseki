@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CATEGORIES, ITEMS } from "../data/masters";
-import { getItemScores } from "../lib/dataStore";
+import { getItemScores, getMbtiType } from "../lib/dataStore";
 import { useSession } from "../lib/useSession";
 import { AbilityRadar } from "../components/AbilityRadar";
 import { QuadrantChart } from "../components/QuadrantChart";
 import type { ItemScore } from "../types";
+import type { MbtiType } from "../data/mbti";
 
 export function DiagnoseResultScreen() {
   const { categoryId = "" } = useParams();
@@ -13,15 +14,17 @@ export function DiagnoseResultScreen() {
   const userId = session?.user.id;
   const category = CATEGORIES.find((c) => c.id === categoryId);
   const [scores, setScores] = useState<ItemScore[]>([]);
+  const [mbtiType, setMbtiType] = useState<MbtiType | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     setLoading(true);
-    getItemScores(userId, categoryId).then((result) => {
+    Promise.all([getItemScores(userId, categoryId), getMbtiType(userId)]).then(([scoreResult, mbtiResult]) => {
       if (cancelled) return;
-      setScores(result);
+      setScores(scoreResult);
+      setMbtiType(mbtiResult);
       setLoading(false);
     });
     return () => {
@@ -41,7 +44,10 @@ export function DiagnoseResultScreen() {
   return (
     <div className="diagnose-result-screen">
       <h2>{category.name}: 診断結果</h2>
-      <p className="evidence-label">根拠: 質問{ITEMS.length}問 / エネルギー自己評価あり</p>
+      <p className="evidence-label">
+        根拠: 質問{ITEMS.length}問 / エネルギー自己評価あり
+        {mbtiType ? ` / MBTI(${mbtiType})参考` : ""}
+      </p>
 
       <AbilityRadar scores={scores} />
       <QuadrantChart scores={scores} />

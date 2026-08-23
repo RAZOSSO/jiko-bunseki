@@ -51,6 +51,8 @@ vi.mock("../lib/dataStore", () => ({
     statusByCategory[categoryId] = "completed";
   },
   getItemScores: async (_userId: string, categoryId: string) => scoresByCategory[categoryId] ?? [],
+  getMbtiType: async () => null,
+  saveMbtiType: async () => {},
 }));
 
 const { MapScreen } = await import("./MapScreen");

@@ -2,6 +2,7 @@ import { supabase } from "./supabaseClient";
 import { ITEMS } from "../data/masters";
 import { getQuestionsByCategory } from "../data/questions";
 import { calculateScore, questionScoreFromAnswer } from "./scoring";
+import { scoreFromMbtiType, type MbtiType } from "../data/mbti";
 import type { ItemScore } from "../types";
 
 // Supabase を実データストアとして使う本番用の永続化層。
@@ -132,17 +133,25 @@ export async function saveEnergyRatings(
     answersByQuestion[row.question_id] = row.value as LikertValue;
   }
 
+  const mbtiType = await getMbtiType(userId);
   const questions = getQuestionsByCategory(categoryId);
   const now = new Date().toISOString();
 
   const selfRatingRows = ITEMS.map((item) => {
+    const mbtiScore = mbtiType ? scoreFromMbtiType(mbtiType, item.id) : undefined;
+
     const question = questions.find((q) => q.mapsToItemId === item.id);
     const answer = question ? answersByQuestion[question.id] : undefined;
-    const capability = answer !== undefined ? calculateScore({ question: questionScoreFromAnswer(answer) }) : 0;
+    const capability =
+      answer !== undefined
+        ? calculateScore({ question: questionScoreFromAnswer(answer), mbti: mbtiScore })
+        : 0;
 
     const energyAnswer = ratings[item.id];
     const energy =
-      energyAnswer !== undefined ? calculateScore({ selfRating: questionScoreFromAnswer(energyAnswer) }) : 0;
+      energyAnswer !== undefined
+        ? calculateScore({ selfRating: questionScoreFromAnswer(energyAnswer), mbti: mbtiScore })
+        : 0;
 
     return {
       user_id: userId,
@@ -164,6 +173,27 @@ export async function saveEnergyRatings(
     .update({ status: "completed", completed_at: now })
     .eq("id", session.id);
   if (completeError) throw completeError;
+}
+
+// MBTI等の外部診断結果は「参考情報」としてユーザー単位（カテゴリー横断）で1件保持する
+export async function getMbtiType(userId: string): Promise<MbtiType | null> {
+  const { data, error } = await supabase
+    .from("user_traits")
+    .select("mbti_type")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.mbti_type as MbtiType | null) ?? null;
+}
+
+export async function saveMbtiType(userId: string, mbtiType: MbtiType | null): Promise<void> {
+  const { error } = await supabase
+    .from("user_traits")
+    .upsert(
+      { user_id: userId, mbti_type: mbtiType, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    );
+  if (error) throw error;
 }
 
 export async function getItemScores(userId: string, categoryId: string): Promise<ItemScore[]> {
