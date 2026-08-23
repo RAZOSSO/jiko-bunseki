@@ -18,6 +18,7 @@ export function DiagnoseQuestionScreen() {
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -45,6 +46,7 @@ export function DiagnoseQuestionScreen() {
   async function handleAnswer(value: 1 | 2 | 3 | 4 | 5) {
     if (!userId || saving) return;
     setSaving(true);
+    setError(null);
     try {
       await saveAnswer(userId, categoryId, question.id, value);
       if (isLast) {
@@ -52,6 +54,8 @@ export function DiagnoseQuestionScreen() {
       } else {
         setIndex(index + 1);
       }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "保存に失敗しました。時間をおいて再度お試しください。");
     } finally {
       setSaving(false);
     }
@@ -63,6 +67,7 @@ export function DiagnoseQuestionScreen() {
         {category.name}: {index + 1} / {questions.length} 問
       </p>
       <p className="question-text">{question.text}</p>
+      {error && <p role="alert">{error}</p>}
       <div className="likert-options">
         {LIKERT_LABELS.map((label, i) => (
           <button

@@ -79,3 +79,20 @@ export function describeMbtiCharacteristics(mbtiType: MbtiType, items: AbilityVa
 
   return lines.join("\n");
 }
+
+const LETTER_CAREER_ADVICE: Record<Letter, string> = {
+  E: "人と関わる場面が多い仕事・役割の方が力を発揮しやすいでしょう。",
+  I: "一人で集中できる時間や環境を確保できる仕事・役割が向いています。",
+  S: "手順や現場の実務が明確な仕事、着実に積み上げる役割に向いています。",
+  N: "新しい企画やアイデアが求められる仕事、変化の多い環境で力を発揮しやすいでしょう。",
+  T: "分析や意思決定が求められる役割、論理的な説明が重視される仕事に向いています。",
+  F: "人のサポートやチームの調整が求められる役割に向いています。",
+  J: "計画性や締め切り管理が求められる仕事、責任者的な立場に向いています。",
+  P: "変化に対応しながら進める仕事、決まりきったルーティンが少ない環境に向いています。",
+};
+
+// 将来（キャリア・役割選び）に向けた助言。診断結果と合わせてレポートで使う
+export function mbtiCareerAdvice(mbtiType: MbtiType): string {
+  const letters = mbtiType.split("") as Letter[];
+  return letters.map((l) => LETTER_CAREER_ADVICE[l]).join("");
+}

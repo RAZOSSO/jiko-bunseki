@@ -19,7 +19,7 @@ export interface Question {
   categoryId: string;
   text: string;
   mapsToItemId: string;
-  polarity: 1; // フェーズ1は逆転項目なし。常に+1（そう思う=高得点）
+  polarity: 1 | -1; // 逆転項目対応。-1は「そう思う」が低得点（バイアス低減・精度向上のため各項目2問構成）
 }
 
 export type SessionStatus = "in_progress" | "completed";

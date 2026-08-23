@@ -101,14 +101,16 @@ describe("画面のレンダリング", () => {
 
   it("DiagnoseQuestionScreen: 1問目が表示される", async () => {
     renderAt("/diagnose/work");
-    const firstQuestion = getQuestionsByCategory("work")[0];
-    expect(await screen.findByText(firstQuestion.text)).toBeTruthy();
-    expect(screen.getByText((_, el) => el?.textContent === "仕事: 1 / 14 問")).toBeTruthy();
+    const questions = getQuestionsByCategory("work");
+    expect(await screen.findByText(questions[0].text)).toBeTruthy();
+    expect(
+      screen.getByText((_, el) => el?.textContent === `仕事: 1 / ${questions.length} 問`)
+    ).toBeTruthy();
   });
 });
 
 describe("診断フロー一連の動作", () => {
-  it("14問回答→エネルギー評価→結果表示までcrashせず遷移し、スコアが表示される", async () => {
+  it("全問回答→エネルギー評価→結果表示までcrashせず遷移し、スコアが表示される", async () => {
     renderAt("/diagnose/work");
 
     const questions = getQuestionsByCategory("work");
@@ -117,7 +119,7 @@ describe("診断フロー一連の動作", () => {
     for (let i = 0; i < questions.length; i++) {
       fireEvent.click(screen.getAllByText("そう思う")[0]);
       if (i < questions.length - 1) {
-        await screen.findByText((_, el) => el?.textContent === `仕事: ${i + 2} / 14 問`);
+        await screen.findByText((_, el) => el?.textContent === `仕事: ${i + 2} / ${questions.length} 問`);
       } else {
         await screen.findByText((_, el) => el?.textContent === "仕事: エネルギー自己評価");
       }

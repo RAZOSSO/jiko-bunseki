@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CATEGORIES } from "../data/masters";
-import { getItemScores } from "../lib/dataStore";
-import { generateReportText } from "../lib/report";
+import { getItemScores, getMbtiType, getBasicNeeds } from "../lib/dataStore";
+import { generateFutureAdvice, generateReportText } from "../lib/report";
 import { useSession } from "../lib/useSession";
 
 export function ReportScreen() {
@@ -18,9 +18,19 @@ export function ReportScreen() {
     if (!userId) return;
     let cancelled = false;
     setLoading(true);
-    getItemScores(userId, categoryId).then((scores) => {
+    Promise.all([
+      Promise.all(CATEGORIES.map((c) => getItemScores(userId, c.id))),
+      getItemScores(userId, categoryId),
+      getMbtiType(userId),
+      getBasicNeeds(userId),
+    ]).then(([allScores, selectedScores, mbtiType, basicNeeds]) => {
       if (cancelled) return;
-      setText(generateReportText(category.name, scores));
+
+      const categoryScores = CATEGORIES.map((c, i) => ({ categoryName: c.name, scores: allScores[i] }));
+      const futureAdvice = generateFutureAdvice(categoryScores, mbtiType, basicNeeds);
+      const categoryReport = generateReportText(category.name, selectedScores);
+
+      setText(`${futureAdvice}\n\n${categoryReport}`);
       setCopied(false);
       setLoading(false);
     });
@@ -39,7 +49,7 @@ export function ReportScreen() {
     <div className="report-screen">
       <h2>レポート</h2>
       <p className="hint">
-        テンプレートに基づいて自動生成される文章です（外部AIには送信されません）。編集してからコピーできます。
+        診断結果・MBTI・基本的欲求から、テンプレートに基づいて自動生成される文章です（外部AIには送信されません）。編集してからコピーできます。
       </p>
 
       <div className="category-chips">
@@ -65,7 +75,7 @@ export function ReportScreen() {
               setText(e.target.value);
               setCopied(false);
             }}
-            rows={16}
+            rows={20}
           />
           <button type="button" onClick={handleCopy}>
             クリップボードへコピー

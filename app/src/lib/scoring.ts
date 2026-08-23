@@ -42,9 +42,10 @@ export function calculateScore(components: ScoreComponents): number {
   return clamp0to100(weightedSum / totalWeight);
 }
 
-// 5件法の回答（1-5）を0-100スケールに変換する
-export function questionScoreFromAnswer(likertValue: 1 | 2 | 3 | 4 | 5): number {
-  return ((likertValue - 1) / 4) * 100;
+// 5件法の回答（1-5）を0-100スケールに変換する。逆転項目（polarity=-1）は反転させる
+export function questionScoreFromAnswer(likertValue: 1 | 2 | 3 | 4 | 5, polarity: 1 | -1 = 1): number {
+  const normalized = polarity === 1 ? likertValue : 6 - likertValue;
+  return ((normalized - 1) / 4) * 100;
 }
 
 // F-S-05はエピソードを加減算(delta)としているが、F-S-04は0-100点同士の加重平均を前提とする。

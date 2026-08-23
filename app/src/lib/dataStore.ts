@@ -140,9 +140,14 @@ export async function saveEnergyRatings(
   const now = new Date().toISOString();
 
   const selfRatingRows = ITEMS.map((item) => {
-    const question = questions.find((q) => q.mapsToItemId === item.id);
-    const answer = question ? answersByQuestion[question.id] : undefined;
-    const capability = answer !== undefined ? questionScoreFromAnswer(answer) : 0;
+    // 精度向上のため各項目は2問（順項目＋逆転項目）構成。回答済みの分を平均する
+    const itemScores = questions
+      .filter((q) => q.mapsToItemId === item.id)
+      .map((q) => ({ answer: answersByQuestion[q.id], polarity: q.polarity }))
+      .filter((x): x is { answer: LikertValue; polarity: 1 | -1 } => x.answer !== undefined)
+      .map((x) => questionScoreFromAnswer(x.answer, x.polarity));
+    const capability =
+      itemScores.length > 0 ? Math.round(itemScores.reduce((a, b) => a + b, 0) / itemScores.length) : 0;
 
     const energyAnswer = ratings[item.id];
     const energy = energyAnswer !== undefined ? questionScoreFromAnswer(energyAnswer) : 0;
