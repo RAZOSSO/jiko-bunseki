@@ -9,6 +9,10 @@ import { DiagnoseQuestionScreen } from "./screens/DiagnoseQuestionScreen";
 import { EnergyRatingScreen } from "./screens/EnergyRatingScreen";
 import { DiagnoseResultScreen } from "./screens/DiagnoseResultScreen";
 import { RecordsScreen } from "./screens/RecordsScreen";
+import { EpisodeFormScreen } from "./screens/EpisodeFormScreen";
+import { ItemDetailScreen } from "./screens/ItemDetailScreen";
+import { ReportScreen } from "./screens/ReportScreen";
+import { TrendScreen } from "./screens/TrendScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 
 // F-ACC-02: 未ログイン時は診断・保存できず、ログイン画面へ誘導する
@@ -39,6 +43,11 @@ export default function App() {
         <Route path="/diagnose/:categoryId/energy" element={<EnergyRatingScreen />} />
         <Route path="/diagnose/:categoryId/result" element={<DiagnoseResultScreen />} />
         <Route path="/records" element={<RecordsScreen />} />
+        <Route path="/records/new" element={<EpisodeFormScreen />} />
+        <Route path="/records/:episodeId/edit" element={<EpisodeFormScreen />} />
+        <Route path="/items/:categoryId/:itemId" element={<ItemDetailScreen />} />
+        <Route path="/report" element={<ReportScreen />} />
+        <Route path="/trend" element={<TrendScreen />} />
         <Route path="/profile" element={<ProfileScreen />} />
       </Route>
     </Routes>

@@ -59,6 +59,8 @@ export function MapScreen() {
       )}
 
       <Link to="/compare">比較する</Link>
+      <Link to="/trend">推移を見る</Link>
+      <Link to="/report">レポートを見る</Link>
     </div>
   );
 }

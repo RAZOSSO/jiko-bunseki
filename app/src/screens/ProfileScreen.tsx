@@ -2,10 +2,15 @@ import { useEffect, useState } from "react";
 import { useSession } from "../lib/useSession";
 import { useLogout } from "../components/Layout";
 import { getMbtiType, saveMbtiType, getBasicNeeds, saveBasicNeeds } from "../lib/dataStore";
+import { exportUserDataAsJson, downloadTextFile } from "../lib/backup";
 import { MBTI_TYPES, type MbtiType } from "../data/mbti";
 import { BASIC_NEED_KEYS, BASIC_NEED_LABELS, type BasicNeedScores } from "../data/basicNeeds";
 
 const EMPTY_NEEDS: BasicNeedScores = { survival: 0, love: 0, power: 0, freedom: 0, fun: 0 };
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export function ProfileScreen() {
   const { session } = useSession();
@@ -18,6 +23,7 @@ export function ProfileScreen() {
   const [savingMbti, setSavingMbti] = useState(false);
   const [savingNeeds, setSavingNeeds] = useState(false);
   const [needsSaved, setNeedsSaved] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -55,6 +61,17 @@ export function ProfileScreen() {
       setNeedsSaved(true);
     } finally {
       setSavingNeeds(false);
+    }
+  }
+
+  async function handleExport() {
+    if (!userId || exporting) return;
+    setExporting(true);
+    try {
+      const json = await exportUserDataAsJson(userId);
+      downloadTextFile(`jiko-bunseki-backup-${today()}.json`, json);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -118,6 +135,14 @@ export function ProfileScreen() {
             {needsSaved && <span className="saved-hint">保存しました</span>}
           </>
         )}
+      </section>
+
+      <section className="export-section">
+        <h3>データのエクスポート</h3>
+        <p className="hint">診断結果・記録・設定をJSONファイルとしてダウンロードします（F-D-01）。</p>
+        <button type="button" disabled={exporting} onClick={handleExport}>
+          JSONエクスポート
+        </button>
       </section>
 
       <button type="button" onClick={() => logout()}>

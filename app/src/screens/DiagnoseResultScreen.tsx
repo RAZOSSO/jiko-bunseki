@@ -62,7 +62,9 @@ export function DiagnoseResultScreen() {
       <ol>
         {top3.map((s) => (
           <li key={s.itemId}>
-            {itemName(s.itemId)}（能力 {s.capability}）
+            <Link to={`/items/${categoryId}/${s.itemId}`}>
+              {itemName(s.itemId)}（能力 {s.capability}）
+            </Link>
           </li>
         ))}
       </ol>
@@ -71,7 +73,9 @@ export function DiagnoseResultScreen() {
       <ol>
         {bottom3.map((s) => (
           <li key={s.itemId}>
-            {itemName(s.itemId)}（能力 {s.capability}）
+            <Link to={`/items/${categoryId}/${s.itemId}`}>
+              {itemName(s.itemId)}（能力 {s.capability}）
+            </Link>
           </li>
         ))}
       </ol>

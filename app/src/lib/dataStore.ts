@@ -1,10 +1,10 @@
 import { supabase } from "./supabaseClient";
 import { ITEMS } from "../data/masters";
 import { getQuestionsByCategory } from "../data/questions";
-import { calculateScore, questionScoreFromAnswer } from "./scoring";
+import { calculateScore, episodeScoreFromDeltaSum, questionScoreFromAnswer } from "./scoring";
 import { scoreFromMbtiType, type MbtiType } from "../data/mbti";
 import { scoreFromBasicNeeds, type BasicNeedScores } from "../data/basicNeeds";
-import type { ItemScore } from "../types";
+import type { Confidence, Episode, EpisodeDelta, EpisodeTag, ItemScore } from "../types";
 
 // Supabase を実データストアとして使う本番用の永続化層。
 // localStore.ts（localStorage 版）の置き換え。
@@ -112,7 +112,9 @@ export async function saveAnswer(
   }
 }
 
-// F-S-01〜F-S-04: 質問回答とエネルギー自己評価から項目ごとのスコアを算出し、self_ratings に確定値として保存する
+// F-S-01〜F-S-04: 質問回答とエネルギー自己評価を self_ratings に「生の値」として保存する。
+// MBTI・基本的欲求・エピソードは変動しうる（後からエピソードが増えるなど）ため、ここでは
+// blend せず、表示時（getItemScores/getItemDetail）に都度ブレンドする。
 export async function saveEnergyRatings(
   userId: string,
   categoryId: string,
@@ -134,35 +136,16 @@ export async function saveEnergyRatings(
     answersByQuestion[row.question_id] = row.value as LikertValue;
   }
 
-  const mbtiType = await getMbtiType(userId);
-  const basicNeeds = await getBasicNeeds(userId);
   const questions = getQuestionsByCategory(categoryId);
   const now = new Date().toISOString();
 
   const selfRatingRows = ITEMS.map((item) => {
-    const mbtiScore = mbtiType ? scoreFromMbtiType(mbtiType, item.id) : undefined;
-    const needsScore = basicNeeds ? scoreFromBasicNeeds(basicNeeds, item.id) : undefined;
-
     const question = questions.find((q) => q.mapsToItemId === item.id);
     const answer = question ? answersByQuestion[question.id] : undefined;
-    const capability =
-      answer !== undefined
-        ? calculateScore({
-            question: questionScoreFromAnswer(answer),
-            mbti: mbtiScore,
-            basicNeeds: needsScore,
-          })
-        : 0;
+    const capability = answer !== undefined ? questionScoreFromAnswer(answer) : 0;
 
     const energyAnswer = ratings[item.id];
-    const energy =
-      energyAnswer !== undefined
-        ? calculateScore({
-            selfRating: questionScoreFromAnswer(energyAnswer),
-            mbti: mbtiScore,
-            basicNeeds: needsScore,
-          })
-        : 0;
+    const energy = energyAnswer !== undefined ? questionScoreFromAnswer(energyAnswer) : 0;
 
     return {
       user_id: userId,
@@ -184,6 +167,23 @@ export async function saveEnergyRatings(
     .update({ status: "completed", completed_at: now })
     .eq("id", session.id);
   if (completeError) throw completeError;
+
+  // F-V-08, F-Q-08: 再診断のたびに、その時点のブレンド済みスコアをスナップショットとして残す
+  const currentScores = await getItemScores(userId, categoryId);
+  if (currentScores.length > 0) {
+    const { error: snapshotError } = await supabase.from("score_snapshots").insert(
+      currentScores.map((s) => ({
+        user_id: userId,
+        category_id: categoryId,
+        item_id: s.itemId,
+        capability: s.capability,
+        energy: s.energy,
+        confidence: s.confidence,
+        calculated_at: now,
+      }))
+    );
+    if (snapshotError) throw snapshotError;
+  }
 }
 
 // MBTI等の外部診断結果は「参考情報」としてユーザー単位（カテゴリー横断）で1件保持する
@@ -228,6 +228,191 @@ export async function saveBasicNeeds(userId: string, needs: BasicNeedScores | nu
   if (error) throw error;
 }
 
+// ---------------------------------------------------------------------------
+// エピソード（F-E-01〜F-E-05, フェーズ2）
+// ---------------------------------------------------------------------------
+
+export interface EpisodeWithTags extends Episode {
+  tags: EpisodeTag[];
+}
+
+export interface EpisodeTagInput {
+  itemId: string;
+  capabilityDelta: EpisodeDelta;
+  energyDelta: EpisodeDelta;
+}
+
+function toEpisode(row: {
+  id: string;
+  category_id: string;
+  date: string;
+  body: string;
+  created_at: string;
+}): Episode {
+  return {
+    id: row.id,
+    userId: "", // 呼び出し元は自分のデータしか取得しないため未使用
+    categoryId: row.category_id,
+    date: row.date,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+function toEpisodeTag(row: {
+  episode_id: string;
+  item_id: string;
+  capability_delta: number;
+  energy_delta: number;
+}): EpisodeTag {
+  return {
+    episodeId: row.episode_id,
+    itemId: row.item_id,
+    capabilityDelta: row.capability_delta as EpisodeDelta,
+    energyDelta: row.energy_delta as EpisodeDelta,
+  };
+}
+
+export async function listEpisodes(userId: string, categoryId: string): Promise<EpisodeWithTags[]> {
+  const { data: episodeRows, error } = await supabase
+    .from("episodes")
+    .select("id, category_id, date, body, created_at")
+    .eq("user_id", userId)
+    .eq("category_id", categoryId)
+    .order("date", { ascending: false });
+  if (error) throw error;
+  if (!episodeRows || episodeRows.length === 0) return [];
+
+  const episodeIds = episodeRows.map((e) => e.id);
+  const { data: tagRows, error: tagsError } = await supabase
+    .from("episode_tags")
+    .select("episode_id, item_id, capability_delta, energy_delta")
+    .in("episode_id", episodeIds);
+  if (tagsError) throw tagsError;
+
+  return episodeRows.map((row) => ({
+    ...toEpisode(row),
+    tags: (tagRows ?? []).filter((t) => t.episode_id === row.id).map(toEpisodeTag),
+  }));
+}
+
+export async function getEpisode(userId: string, episodeId: string): Promise<EpisodeWithTags | null> {
+  const { data: episodeRow, error } = await supabase
+    .from("episodes")
+    .select("id, category_id, date, body, created_at")
+    .eq("user_id", userId)
+    .eq("id", episodeId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!episodeRow) return null;
+
+  const { data: tagRows, error: tagsError } = await supabase
+    .from("episode_tags")
+    .select("episode_id, item_id, capability_delta, energy_delta")
+    .eq("episode_id", episodeId);
+  if (tagsError) throw tagsError;
+
+  return { ...toEpisode(episodeRow), tags: (tagRows ?? []).map(toEpisodeTag) };
+}
+
+async function replaceEpisodeTags(episodeId: string, tags: EpisodeTagInput[]): Promise<void> {
+  const { error: deleteError } = await supabase.from("episode_tags").delete().eq("episode_id", episodeId);
+  if (deleteError) throw deleteError;
+  if (tags.length === 0) return;
+
+  const { error: insertError } = await supabase.from("episode_tags").insert(
+    tags.map((t) => ({
+      episode_id: episodeId,
+      item_id: t.itemId,
+      capability_delta: t.capabilityDelta,
+      energy_delta: t.energyDelta,
+    }))
+  );
+  if (insertError) throw insertError;
+}
+
+// F-E-01, F-E-02
+export async function createEpisode(
+  userId: string,
+  categoryId: string,
+  date: string,
+  body: string,
+  tags: EpisodeTagInput[]
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("episodes")
+    .insert({ user_id: userId, category_id: categoryId, date, body })
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  const episodeId = data.id as string;
+  await replaceEpisodeTags(episodeId, tags);
+  return episodeId;
+}
+
+// F-E-03
+export async function updateEpisode(
+  episodeId: string,
+  date: string,
+  body: string,
+  tags: EpisodeTagInput[]
+): Promise<void> {
+  const { error } = await supabase.from("episodes").update({ date, body }).eq("id", episodeId);
+  if (error) throw error;
+  await replaceEpisodeTags(episodeId, tags);
+}
+
+// F-E-03（episode_tags は on delete cascade で連動削除）
+export async function deleteEpisode(episodeId: string): Promise<void> {
+  const { error } = await supabase.from("episodes").delete().eq("id", episodeId);
+  if (error) throw error;
+}
+
+interface EpisodeDeltaBucket {
+  capabilitySum: number;
+  energySum: number;
+  count: number;
+}
+
+// F-E-05: 項目ごとにエピソード由来のdelta合計を集計する（±20クリップは episodeScoreFromDeltaSum 側で行う）
+async function getEpisodeDeltaBuckets(
+  userId: string,
+  categoryId: string
+): Promise<Record<string, EpisodeDeltaBucket>> {
+  const { data: episodeRows, error } = await supabase
+    .from("episodes")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("category_id", categoryId);
+  if (error) throw error;
+
+  const episodeIds = (episodeRows ?? []).map((e) => e.id);
+  if (episodeIds.length === 0) return {};
+
+  const { data: tagRows, error: tagsError } = await supabase
+    .from("episode_tags")
+    .select("item_id, capability_delta, energy_delta")
+    .in("episode_id", episodeIds);
+  if (tagsError) throw tagsError;
+
+  const buckets: Record<string, EpisodeDeltaBucket> = {};
+  for (const row of tagRows ?? []) {
+    const bucket = buckets[row.item_id] ?? { capabilitySum: 0, energySum: 0, count: 0 };
+    bucket.capabilitySum += row.capability_delta;
+    bucket.energySum += row.energy_delta;
+    bucket.count += 1;
+    buckets[row.item_id] = bucket;
+  }
+  return buckets;
+}
+
+// F-S-06: 質問・自己評価は self_ratings が存在する時点で両方揃っているため、
+// エピソード件数の有無だけが区別要因になる
+function confidenceFromEpisodeCount(episodeCount: number): Confidence {
+  return episodeCount > 0 ? "high" : "mid";
+}
+
 export async function getItemScores(userId: string, categoryId: string): Promise<ItemScore[]> {
   const { data, error } = await supabase
     .from("self_ratings")
@@ -237,10 +422,137 @@ export async function getItemScores(userId: string, categoryId: string): Promise
   if (error) throw error;
   if (!data || data.length === 0) return [];
 
-  return data.map((row) => ({
+  const [mbtiType, basicNeeds, episodeBuckets] = await Promise.all([
+    getMbtiType(userId),
+    getBasicNeeds(userId),
+    getEpisodeDeltaBuckets(userId, categoryId),
+  ]);
+
+  return data.map((row) => {
+    const itemId = row.item_id as string;
+    const mbtiScore = mbtiType ? scoreFromMbtiType(mbtiType, itemId) : undefined;
+    const needsScore = basicNeeds ? scoreFromBasicNeeds(basicNeeds, itemId) : undefined;
+    const bucket = episodeBuckets[itemId];
+    const episodeCapScore = bucket ? episodeScoreFromDeltaSum(bucket.capabilitySum) : undefined;
+    const episodeEnergyScore = bucket ? episodeScoreFromDeltaSum(bucket.energySum) : undefined;
+
+    const capability = calculateScore({
+      question: row.capability as number,
+      episode: episodeCapScore,
+      mbti: mbtiScore,
+      basicNeeds: needsScore,
+    });
+    const energy = calculateScore({
+      selfRating: row.energy as number,
+      episode: episodeEnergyScore,
+      mbti: mbtiScore,
+      basicNeeds: needsScore,
+    });
+
+    return { itemId, capability, energy, confidence: confidenceFromEpisodeCount(bucket?.count ?? 0) };
+  });
+}
+
+export interface ItemDetail {
+  itemId: string;
+  capability: number;
+  energy: number;
+  confidence: Confidence;
+  questionScore: number;
+  selfRatingScore: number;
+  mbtiScore: number | null;
+  basicNeedsScore: number | null;
+  episodes: EpisodeWithTags[];
+}
+
+// F-V-07: 内訳（自己評価／質問／エピソード）と根拠一覧
+export async function getItemDetail(
+  userId: string,
+  categoryId: string,
+  itemId: string
+): Promise<ItemDetail | null> {
+  const { data: ratingRow, error } = await supabase
+    .from("self_ratings")
+    .select("capability, energy")
+    .eq("user_id", userId)
+    .eq("category_id", categoryId)
+    .eq("item_id", itemId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!ratingRow) return null;
+
+  const [mbtiType, basicNeeds, allEpisodes] = await Promise.all([
+    getMbtiType(userId),
+    getBasicNeeds(userId),
+    listEpisodes(userId, categoryId),
+  ]);
+
+  const mbtiScore = mbtiType ? scoreFromMbtiType(mbtiType, itemId) : null;
+  const needsScore = basicNeeds ? (scoreFromBasicNeeds(basicNeeds, itemId) ?? null) : null;
+  const relatedEpisodes = allEpisodes.filter((e) => e.tags.some((t) => t.itemId === itemId));
+
+  let capabilitySum = 0;
+  let energySum = 0;
+  for (const episode of relatedEpisodes) {
+    const tag = episode.tags.find((t) => t.itemId === itemId)!;
+    capabilitySum += tag.capabilityDelta;
+    energySum += tag.energyDelta;
+  }
+  const episodeCapScore = relatedEpisodes.length > 0 ? episodeScoreFromDeltaSum(capabilitySum) : undefined;
+  const episodeEnergyScore = relatedEpisodes.length > 0 ? episodeScoreFromDeltaSum(energySum) : undefined;
+
+  const capability = calculateScore({
+    question: ratingRow.capability as number,
+    episode: episodeCapScore,
+    mbti: mbtiScore ?? undefined,
+    basicNeeds: needsScore ?? undefined,
+  });
+  const energy = calculateScore({
+    selfRating: ratingRow.energy as number,
+    episode: episodeEnergyScore,
+    mbti: mbtiScore ?? undefined,
+    basicNeeds: needsScore ?? undefined,
+  });
+
+  return {
+    itemId,
+    capability,
+    energy,
+    confidence: confidenceFromEpisodeCount(relatedEpisodes.length),
+    questionScore: ratingRow.capability as number,
+    selfRatingScore: ratingRow.energy as number,
+    mbtiScore,
+    basicNeedsScore: needsScore,
+    episodes: relatedEpisodes,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 推移（F-V-08, フェーズ3）
+// ---------------------------------------------------------------------------
+
+export interface ScoreSnapshotPoint {
+  itemId: string;
+  capability: number;
+  energy: number;
+  confidence: Confidence | null;
+  calculatedAt: string;
+}
+
+export async function listScoreSnapshots(userId: string, categoryId: string): Promise<ScoreSnapshotPoint[]> {
+  const { data, error } = await supabase
+    .from("score_snapshots")
+    .select("item_id, capability, energy, confidence, calculated_at")
+    .eq("user_id", userId)
+    .eq("category_id", categoryId)
+    .order("calculated_at", { ascending: true });
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
     itemId: row.item_id as string,
     capability: row.capability as number,
     energy: row.energy as number,
-    confidence: null,
+    confidence: row.confidence as Confidence | null,
+    calculatedAt: row.calculated_at as string,
   }));
 }
