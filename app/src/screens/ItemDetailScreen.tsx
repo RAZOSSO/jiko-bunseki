@@ -76,14 +76,18 @@ export function ItemDetailScreen() {
                     {tag.energyDelta}
                   </p>
                 )}
-                <Link to={`/records/${episode.id}/edit`}>編集</Link>
+                <Link to={`/records/${episode.id}/edit`} className="button-link button-link-small">
+                  編集
+                </Link>
               </li>
             );
           })}
         </ul>
       )}
 
-      <Link to={`/records/new?categoryId=${categoryId}`}>＋この項目のエピソードを追加</Link>
+      <Link to={`/records/new?categoryId=${categoryId}`} className="button-link">
+        ＋この項目のエピソードを追加
+      </Link>
     </div>
   );
 }

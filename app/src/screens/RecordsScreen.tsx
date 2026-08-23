@@ -51,7 +51,9 @@ export function RecordsScreen() {
         ))}
       </div>
 
-      <Link to={`/records/new?categoryId=${categoryId}`}>＋記録を追加</Link>
+      <Link to={`/records/new?categoryId=${categoryId}`} className="button-link">
+        ＋記録を追加
+      </Link>
 
       {loading ? (
         <p>読み込み中...</p>
@@ -72,8 +74,10 @@ export function RecordsScreen() {
                 </p>
               )}
               <div className="episode-actions">
-                <Link to={`/records/${episode.id}/edit`}>編集</Link>
-                <button type="button" onClick={() => handleDelete(episode.id)}>
+                <Link to={`/records/${episode.id}/edit`} className="button-link button-link-small">
+                  編集
+                </Link>
+                <button type="button" className="button-danger" onClick={() => handleDelete(episode.id)}>
                   削除
                 </button>
               </div>

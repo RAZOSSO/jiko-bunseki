@@ -60,7 +60,7 @@ export function EnergyRatingScreen() {
         </div>
       ))}
       {error && <p role="alert">{error}</p>}
-      <button type="button" disabled={!allAnswered || submitting} onClick={handleSubmit}>
+      <button type="button" className="button-primary" disabled={!allAnswered || submitting} onClick={handleSubmit}>
         診断を完了する
       </button>
     </div>

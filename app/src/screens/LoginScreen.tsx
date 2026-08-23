@@ -38,10 +38,12 @@ export function LoginScreen() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <button type="submit">マジックリンクを送る</button>
+          <button type="submit" className="button-primary">
+            マジックリンクを送る
+          </button>
         </form>
       )}
-      <button type="button" onClick={handleGoogleLogin}>
+      <button type="button" className="button-secondary" onClick={handleGoogleLogin}>
         Google でログイン
       </button>
       {error && <p role="alert">{error}</p>}

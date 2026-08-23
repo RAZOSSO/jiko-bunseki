@@ -195,11 +195,11 @@ export function EpisodeFormScreen() {
       })}
 
       <div className="episode-form-actions">
-        <button type="button" disabled={saving || !body.trim()} onClick={handleSave}>
+        <button type="button" className="button-primary" disabled={saving || !body.trim()} onClick={handleSave}>
           保存
         </button>
         {isEdit && (
-          <button type="button" onClick={handleDelete}>
+          <button type="button" className="button-danger" onClick={handleDelete}>
             削除
           </button>
         )}

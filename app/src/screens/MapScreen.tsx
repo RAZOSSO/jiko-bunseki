@@ -54,13 +54,23 @@ export function MapScreen() {
       ) : (
         <div className="empty-state">
           <p>このカテゴリーはまだ診断していません。</p>
-          <Link to="/diagnose">診断をはじめる</Link>
+          <Link to="/diagnose" className="button-link">
+            診断をはじめる
+          </Link>
         </div>
       )}
 
-      <Link to="/compare">比較する</Link>
-      <Link to="/trend">推移を見る</Link>
-      <Link to="/report">レポートを見る</Link>
+      <div className="actions-row">
+        <Link to="/compare" className="button-link button-link-secondary">
+          比較する
+        </Link>
+        <Link to="/trend" className="button-link button-link-secondary">
+          推移を見る
+        </Link>
+        <Link to="/report" className="button-link button-link-secondary">
+          レポートを見る
+        </Link>
+      </div>
     </div>
   );
 }

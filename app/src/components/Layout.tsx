@@ -16,7 +16,12 @@ export function Layout() {
       </main>
       <nav className="bottom-tabs">
         {TABS.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end} className="bottom-tab">
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) => (isActive ? "bottom-tab bottom-tab-active" : "bottom-tab")}
+          >
             {tab.label}
           </NavLink>
         ))}

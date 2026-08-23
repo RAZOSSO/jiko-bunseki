@@ -35,13 +35,14 @@ export function DiagnoseStartScreen() {
   return (
     <div className="diagnose-start-screen">
       <h2>診断するカテゴリーを選ぶ</h2>
-      <ul>
+      <ul className="category-list">
         {CATEGORIES.map((category) => {
           const status = statuses[category.id] ?? "not_started";
           return (
             <li key={category.id}>
-              <Link to={`/diagnose/${category.id}`}>
-                {category.name}（{STATUS_LABEL[status]}）
+              <Link to={`/diagnose/${category.id}`} className={`button-link category-link status-${status}`}>
+                <span>{category.name}</span>
+                <span className="status-tag">{STATUS_LABEL[status]}</span>
               </Link>
             </li>
           );

@@ -59,28 +59,32 @@ export function DiagnoseResultScreen() {
       <QuadrantChart scores={scores} />
 
       <h3>得意 TOP3</h3>
-      <ol>
+      <ol className="rank-list">
         {top3.map((s) => (
           <li key={s.itemId}>
-            <Link to={`/items/${categoryId}/${s.itemId}`}>
-              {itemName(s.itemId)}（能力 {s.capability}）
+            <Link to={`/items/${categoryId}/${s.itemId}`} className="button-link rank-link">
+              <span>{itemName(s.itemId)}</span>
+              <span className="rank-score">能力 {s.capability}</span>
             </Link>
           </li>
         ))}
       </ol>
 
       <h3>不得意 TOP3</h3>
-      <ol>
+      <ol className="rank-list">
         {bottom3.map((s) => (
           <li key={s.itemId}>
-            <Link to={`/items/${categoryId}/${s.itemId}`}>
-              {itemName(s.itemId)}（能力 {s.capability}）
+            <Link to={`/items/${categoryId}/${s.itemId}`} className="button-link rank-link">
+              <span>{itemName(s.itemId)}</span>
+              <span className="rank-score">能力 {s.capability}</span>
             </Link>
           </li>
         ))}
       </ol>
 
-      <Link to="/">マップへ戻る</Link>
+      <Link to="/" className="button-link button-link-secondary">
+        マップへ戻る
+      </Link>
     </div>
   );
 }
