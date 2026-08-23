@@ -125,14 +125,10 @@ describe("診断フロー一連の動作", () => {
       }
     }
 
-    for (const item of ITEMS) {
-      const row = screen.getByText(item.name).closest(".energy-rating-row");
-      expect(row).toBeTruthy();
-      const button = row!.querySelectorAll("button")[4]; // 「充電される」
-      fireEvent.click(button);
+    for (let i = 0; i < ITEMS.length; i++) {
+      await screen.findByText((_, el) => el?.textContent === `${i + 1} / ${ITEMS.length} 項目`);
+      fireEvent.click(screen.getAllByText("充電される")[0]);
     }
-
-    fireEvent.click(screen.getByText("診断を完了する"));
 
     // 結果画面に遷移し、スコアが表示されているはず
     expect(await screen.findByText((_, el) => el?.textContent === "仕事: 診断結果")).toBeTruthy();

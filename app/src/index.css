@@ -445,32 +445,6 @@ label {
   margin-bottom: 16px;
 }
 
-/* エネルギー評価行 */
-.energy-rating-row {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.energy-rating-row > span {
-  display: block;
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-
-.energy-rating-row .likert-options {
-  flex-direction: row;
-  flex-wrap: wrap;
-  margin: 0;
-}
-
-.energy-rating-row .likert-options button {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 64px;
-  font-size: 13px;
-  text-align: center;
-}
-
 /* カード共通（記録一覧など） */
 .episode-list {
   list-style: none;

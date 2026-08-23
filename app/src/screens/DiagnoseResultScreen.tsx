@@ -5,6 +5,7 @@ import { getItemScores, getMbtiType, getBasicNeeds } from "../lib/dataStore";
 import { useSession } from "../lib/useSession";
 import { AbilityRadar } from "../components/AbilityRadar";
 import { QuadrantChart } from "../components/QuadrantChart";
+import { generateReportText } from "../lib/report";
 import type { ItemScore } from "../types";
 import type { MbtiType } from "../data/mbti";
 import type { BasicNeedScores } from "../data/basicNeeds";
@@ -57,6 +58,9 @@ export function DiagnoseResultScreen() {
 
       <AbilityRadar scores={scores} />
       <QuadrantChart scores={scores} />
+
+      <h3>結果の解説</h3>
+      <p className="characteristics-text">{generateReportText(category.name, scores)}</p>
 
       <h3>得意 TOP3</h3>
       <ol className="rank-list">
