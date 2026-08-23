@@ -4,8 +4,9 @@ export const SCORE_WEIGHTS = {
   selfRating: 0.4,
   question: 0.3,
   episode: 0.3,
-  // MBTI等の外部診断は「参考情報」の位置づけとして低めの重みでブレンドする（存在する場合のみ）
+  // MBTI・基本的欲求診断等の外部診断は「参考情報」の位置づけとして低めの重みでブレンドする（存在する場合のみ）
   mbti: 0.15,
+  basicNeeds: 0.15,
 } as const;
 
 export const QUADRANT_THRESHOLD = 60;
@@ -20,6 +21,7 @@ interface ScoreComponents {
   question?: number; // 0-100
   episode?: number; // 0-100（episodeScoreFromDeltaSum で変換した値）
   mbti?: number; // 0-100（scoreFromMbtiType で変換した値。参考情報）
+  basicNeeds?: number; // 0-100（scoreFromBasicNeeds で変換した値。参考情報）
 }
 
 function clamp0to100(value: number): number {

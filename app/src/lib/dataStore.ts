@@ -3,6 +3,7 @@ import { ITEMS } from "../data/masters";
 import { getQuestionsByCategory } from "../data/questions";
 import { calculateScore, questionScoreFromAnswer } from "./scoring";
 import { scoreFromMbtiType, type MbtiType } from "../data/mbti";
+import { scoreFromBasicNeeds, type BasicNeedScores } from "../data/basicNeeds";
 import type { ItemScore } from "../types";
 
 // Supabase を実データストアとして使う本番用の永続化層。
@@ -134,23 +135,33 @@ export async function saveEnergyRatings(
   }
 
   const mbtiType = await getMbtiType(userId);
+  const basicNeeds = await getBasicNeeds(userId);
   const questions = getQuestionsByCategory(categoryId);
   const now = new Date().toISOString();
 
   const selfRatingRows = ITEMS.map((item) => {
     const mbtiScore = mbtiType ? scoreFromMbtiType(mbtiType, item.id) : undefined;
+    const needsScore = basicNeeds ? scoreFromBasicNeeds(basicNeeds, item.id) : undefined;
 
     const question = questions.find((q) => q.mapsToItemId === item.id);
     const answer = question ? answersByQuestion[question.id] : undefined;
     const capability =
       answer !== undefined
-        ? calculateScore({ question: questionScoreFromAnswer(answer), mbti: mbtiScore })
+        ? calculateScore({
+            question: questionScoreFromAnswer(answer),
+            mbti: mbtiScore,
+            basicNeeds: needsScore,
+          })
         : 0;
 
     const energyAnswer = ratings[item.id];
     const energy =
       energyAnswer !== undefined
-        ? calculateScore({ selfRating: questionScoreFromAnswer(energyAnswer), mbti: mbtiScore })
+        ? calculateScore({
+            selfRating: questionScoreFromAnswer(energyAnswer),
+            mbti: mbtiScore,
+            basicNeeds: needsScore,
+          })
         : 0;
 
     return {
@@ -191,6 +202,27 @@ export async function saveMbtiType(userId: string, mbtiType: MbtiType | null): P
     .from("user_traits")
     .upsert(
       { user_id: userId, mbti_type: mbtiType, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    );
+  if (error) throw error;
+}
+
+// 基本的欲求診断（グラッサーの選択理論）も同様に「参考情報」としてユーザー単位で1件保持する
+export async function getBasicNeeds(userId: string): Promise<BasicNeedScores | null> {
+  const { data, error } = await supabase
+    .from("user_traits")
+    .select("basic_needs")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.basic_needs as BasicNeedScores | null) ?? null;
+}
+
+export async function saveBasicNeeds(userId: string, needs: BasicNeedScores | null): Promise<void> {
+  const { error } = await supabase
+    .from("user_traits")
+    .upsert(
+      { user_id: userId, basic_needs: needs, updated_at: new Date().toISOString() },
       { onConflict: "user_id" }
     );
   if (error) throw error;

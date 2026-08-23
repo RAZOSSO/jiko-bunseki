@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CATEGORIES, ITEMS } from "../data/masters";
-import { getItemScores, getMbtiType } from "../lib/dataStore";
+import { getItemScores, getMbtiType, getBasicNeeds } from "../lib/dataStore";
 import { useSession } from "../lib/useSession";
 import { AbilityRadar } from "../components/AbilityRadar";
 import { QuadrantChart } from "../components/QuadrantChart";
 import type { ItemScore } from "../types";
 import type { MbtiType } from "../data/mbti";
+import type { BasicNeedScores } from "../data/basicNeeds";
 
 export function DiagnoseResultScreen() {
   const { categoryId = "" } = useParams();
@@ -15,18 +16,22 @@ export function DiagnoseResultScreen() {
   const category = CATEGORIES.find((c) => c.id === categoryId);
   const [scores, setScores] = useState<ItemScore[]>([]);
   const [mbtiType, setMbtiType] = useState<MbtiType | null>(null);
+  const [basicNeeds, setBasicNeeds] = useState<BasicNeedScores | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     setLoading(true);
-    Promise.all([getItemScores(userId, categoryId), getMbtiType(userId)]).then(([scoreResult, mbtiResult]) => {
-      if (cancelled) return;
-      setScores(scoreResult);
-      setMbtiType(mbtiResult);
-      setLoading(false);
-    });
+    Promise.all([getItemScores(userId, categoryId), getMbtiType(userId), getBasicNeeds(userId)]).then(
+      ([scoreResult, mbtiResult, needsResult]) => {
+        if (cancelled) return;
+        setScores(scoreResult);
+        setMbtiType(mbtiResult);
+        setBasicNeeds(needsResult);
+        setLoading(false);
+      }
+    );
     return () => {
       cancelled = true;
     };
@@ -47,6 +52,7 @@ export function DiagnoseResultScreen() {
       <p className="evidence-label">
         根拠: 質問{ITEMS.length}問 / エネルギー自己評価あり
         {mbtiType ? ` / MBTI(${mbtiType})参考` : ""}
+        {basicNeeds ? " / 基本的欲求診断参考" : ""}
       </p>
 
       <AbilityRadar scores={scores} />

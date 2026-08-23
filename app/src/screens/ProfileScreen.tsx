@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../lib/useSession";
 import { useLogout } from "../components/Layout";
-import { getMbtiType, saveMbtiType } from "../lib/dataStore";
+import { getMbtiType, saveMbtiType, getBasicNeeds, saveBasicNeeds } from "../lib/dataStore";
 import { MBTI_TYPES, type MbtiType } from "../data/mbti";
+import { BASIC_NEED_KEYS, BASIC_NEED_LABELS, type BasicNeedScores } from "../data/basicNeeds";
+
+const EMPTY_NEEDS: BasicNeedScores = { survival: 0, love: 0, power: 0, freedom: 0, fun: 0 };
 
 export function ProfileScreen() {
   const { session } = useSession();
@@ -10,16 +13,20 @@ export function ProfileScreen() {
   const logout = useLogout();
 
   const [mbtiType, setMbtiType] = useState<MbtiType | "">("");
+  const [needs, setNeeds] = useState<BasicNeedScores>(EMPTY_NEEDS);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingMbti, setSavingMbti] = useState(false);
+  const [savingNeeds, setSavingNeeds] = useState(false);
+  const [needsSaved, setNeedsSaved] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     setLoading(true);
-    getMbtiType(userId).then((result) => {
+    Promise.all([getMbtiType(userId), getBasicNeeds(userId)]).then(([mbtiResult, needsResult]) => {
       if (cancelled) return;
-      setMbtiType(result ?? "");
+      setMbtiType(mbtiResult ?? "");
+      setNeeds(needsResult ?? EMPTY_NEEDS);
       setLoading(false);
     });
     return () => {
@@ -31,11 +38,23 @@ export function ProfileScreen() {
     if (!userId) return;
     const nextValue = (value || null) as MbtiType | null;
     setMbtiType(value as MbtiType | "");
-    setSaving(true);
+    setSavingMbti(true);
     try {
       await saveMbtiType(userId, nextValue);
     } finally {
-      setSaving(false);
+      setSavingMbti(false);
+    }
+  }
+
+  async function handleSaveNeeds() {
+    if (!userId) return;
+    setSavingNeeds(true);
+    setNeedsSaved(false);
+    try {
+      await saveBasicNeeds(userId, needs);
+      setNeedsSaved(true);
+    } finally {
+      setSavingNeeds(false);
     }
   }
 
@@ -54,7 +73,7 @@ export function ProfileScreen() {
         ) : (
           <select
             value={mbtiType}
-            disabled={saving}
+            disabled={savingMbti}
             onChange={(e) => handleMbtiChange(e.target.value)}
           >
             <option value="">未設定</option>
@@ -64,6 +83,40 @@ export function ProfileScreen() {
               </option>
             ))}
           </select>
+        )}
+      </section>
+
+      <section className="basic-needs-section">
+        <h3>基本的欲求診断（参考情報）</h3>
+        <p className="hint">
+          生存・愛/所属・力・自由・楽しみの5項目を0〜5で入力すると、以降の診断結果の算出に軽く参考として反映されます（既存の診断結果には反映されません）。
+        </p>
+        {loading ? (
+          <p>読み込み中...</p>
+        ) : (
+          <>
+            {BASIC_NEED_KEYS.map((key) => (
+              <div key={key} className="basic-needs-row">
+                <label htmlFor={`need-${key}`}>{BASIC_NEED_LABELS[key]}</label>
+                <input
+                  id={`need-${key}`}
+                  type="number"
+                  min={0}
+                  max={5}
+                  value={needs[key]}
+                  onChange={(e) => {
+                    const value = Math.max(0, Math.min(5, Number(e.target.value)));
+                    setNeeds((prev) => ({ ...prev, [key]: value }));
+                    setNeedsSaved(false);
+                  }}
+                />
+              </div>
+            ))}
+            <button type="button" disabled={savingNeeds} onClick={handleSaveNeeds}>
+              保存
+            </button>
+            {needsSaved && <span className="saved-hint">保存しました</span>}
+          </>
         )}
       </section>
 
