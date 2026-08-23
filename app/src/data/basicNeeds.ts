@@ -48,3 +48,23 @@ export function scoreFromBasicNeeds(needs: BasicNeedScores, itemId: string): num
   if (totalWeight === 0) return undefined;
   return clamp0to100(weightedSum / totalWeight);
 }
+
+// 基本的欲求診断だけから、他の参考情報がなくても読める特徴の文章を生成する
+export function describeBasicNeedsCharacteristics(needs: BasicNeedScores): string {
+  const entries = BASIC_NEED_KEYS.map((key) => ({ key, value: needs[key] })).sort((a, b) => b.value - a.value);
+  const high = entries.filter((e) => e.value >= 4).map((e) => BASIC_NEED_LABELS[e.key]);
+  const low = entries.filter((e) => e.value <= 1).map((e) => BASIC_NEED_LABELS[e.key]);
+
+  const lines = ["【基本的欲求診断】の傾向"];
+  if (high.length > 0) {
+    lines.push(`「${high.join("」「")}」を大事にする欲求が強く出ています。ここが満たされないとストレスを感じやすい一方、満たされると力を発揮しやすい領域です。`);
+  }
+  if (low.length > 0) {
+    lines.push(`「${low.join("」「")}」への欲求は控えめなので、無理に追い求めなくても満たされやすく、こだわりも少なめだと考えられます。`);
+  }
+  if (high.length === 0 && low.length === 0) {
+    lines.push("特に突出した欲求はなく、5つのバランスが取れたタイプです。");
+  }
+
+  return lines.join("\n");
+}

@@ -3,8 +3,14 @@ import { useSession } from "../lib/useSession";
 import { useLogout } from "../components/Layout";
 import { getMbtiType, saveMbtiType, getBasicNeeds, saveBasicNeeds } from "../lib/dataStore";
 import { exportUserDataAsJson, downloadTextFile } from "../lib/backup";
-import { MBTI_TYPES, type MbtiType } from "../data/mbti";
-import { BASIC_NEED_KEYS, BASIC_NEED_LABELS, type BasicNeedScores } from "../data/basicNeeds";
+import { MBTI_TYPES, describeMbtiCharacteristics, type MbtiType } from "../data/mbti";
+import {
+  BASIC_NEED_KEYS,
+  BASIC_NEED_LABELS,
+  describeBasicNeedsCharacteristics,
+  type BasicNeedScores,
+} from "../data/basicNeeds";
+import { ITEMS } from "../data/masters";
 
 const EMPTY_NEEDS: BasicNeedScores = { survival: 0, love: 0, power: 0, freedom: 0, fun: 0 };
 
@@ -101,6 +107,9 @@ export function ProfileScreen() {
             ))}
           </select>
         )}
+        {!loading && mbtiType && (
+          <p className="characteristics-text">{describeMbtiCharacteristics(mbtiType, ITEMS)}</p>
+        )}
       </section>
 
       <section className="basic-needs-section">
@@ -133,6 +142,9 @@ export function ProfileScreen() {
               保存
             </button>
             {needsSaved && <span className="saved-hint">保存しました</span>}
+            {Object.values(needs).some((v) => v > 0) && (
+              <p className="characteristics-text">{describeBasicNeedsCharacteristics(needs)}</p>
+            )}
           </>
         )}
       </section>

@@ -1,7 +1,11 @@
+import type { AbilityValueItem } from "../types";
+
 // MBTIタイプから各能力・価値観項目への影響を推定する簡易ヒューリスティック。
 // 心理測定として検証されたものではなく、あくまで「参考情報」としての粗い目安。
 // 4文字それぞれの傾向（E/I, S/N, T/F, J/P）に対応する項目ごとの補正値を足し合わせ、
 // 基準値50からの増減として0-100スコアに変換する。
+//
+// MBTI単体（本診断や基本的欲求と統合しなくても）でも、選んだ瞬間に特徴を文章で読めるようにする。
 
 export const MBTI_TYPES = [
   "INTJ", "INTP", "ENTJ", "ENTP",
@@ -40,4 +44,38 @@ export function scoreFromMbtiType(mbtiType: MbtiType, itemId: string): number {
   const deltas = ITEM_LETTER_DELTAS[itemId] ?? {};
   const total = letters.reduce((sum, letter) => sum + (deltas[letter] ?? 0), 0);
   return clamp0to100(50 + total);
+}
+
+const LETTER_TRAIT_SENTENCES: Record<Letter, string> = {
+  E: "人と関わりながらエネルギーを得るタイプで、外に向けて発信したり周囲を巻き込んだりするのが得意です。",
+  I: "一人の時間でエネルギーを充電するタイプで、じっくり考えてから動くのが得意です。",
+  S: "現実的で具体的な情報を重視し、着実に物事を進めるのが得意です。",
+  N: "可能性やパターンに目が向きやすく、新しい発想や工夫を生み出すのが得意です。",
+  T: "論理と分析を重視し、筋道立てて判断するのが得意です。",
+  F: "人の気持ちや関係性を重視し、共感しながら物事を進めるのが得意です。",
+  J: "計画的に物事を進め、決めたことをやり遂げるのが得意です。",
+  P: "柔軟に対応し、状況に応じて臨機応変に動くのが得意です。",
+};
+
+// MBTIタイプだけから、本診断や他の参考情報がなくても読める特徴の文章を生成する
+export function describeMbtiCharacteristics(mbtiType: MbtiType, items: AbilityValueItem[]): string {
+  const letters = mbtiType.split("") as Letter[];
+  const traitSentences = letters.map((l) => LETTER_TRAIT_SENTENCES[l]).join("");
+
+  const itemScores = items
+    .map((item) => ({ item, score: scoreFromMbtiType(mbtiType, item.id) }))
+    .sort((a, b) => b.score - a.score);
+
+  const strengths = itemScores.filter((s) => s.score >= 65).slice(0, 3);
+  const watchOuts = [...itemScores].reverse().filter((s) => s.score <= 40).slice(0, 2);
+
+  const lines = [`【${mbtiType}】の傾向`, traitSentences];
+  if (strengths.length > 0) {
+    lines.push(`特に「${strengths.map((s) => s.item.name).join("」「")}」の面で強みが出やすいタイプです。`);
+  }
+  if (watchOuts.length > 0) {
+    lines.push(`一方で「${watchOuts.map((s) => s.item.name).join("」「")}」は意識して補うとバランスが良くなりそうです。`);
+  }
+
+  return lines.join("\n");
 }

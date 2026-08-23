@@ -596,6 +596,17 @@ label {
   font-size: 13px;
 }
 
+.characteristics-text {
+  white-space: pre-wrap;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  font-size: 14px;
+  line-height: 160%;
+}
+
 /* 項目詳細 */
 .item-definition {
   color: var(--text);
